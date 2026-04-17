@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>App del Clima</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="contenedor">
+    <h1>🌤️ App del Clima</h1>
+    <p class="subtitulo">Busca el clima de cualquier ciudad del mundo</p>
+
+    <div class="buscador">
+      <input type="text" id="ciudad" placeholder="Ej: Bogotá, Madrid, Tokyo..." />
+      <button onclick="obtenerClima()">Consultar</button>
+    </div>
+
+    <div id="error" class="error" style="display:none;"></div>
+    <div id="loading" class="loading" style="display:none;">Cargando...</div>
+
+    <div id="resultado" class="resultado" style="display:none;">
+      <h2 id="nombre-ciudad"></h2>
+      <p id="hora-consulta" class="hora"></p>
+      <p id="descripcion"></p>
+
+      <div class="datos">
+        <div class="dato">
+          <span class="etiqueta">Temperatura</span>
+          <span class="valor" id="temperatura">--</span>
+          <span class="unidad">°C</span>
+        </div>
+        <div class="dato">
+          <span class="etiqueta">Sensación térmica</span>
+          <span class="valor" id="sensacion">--</span>
+          <span class="unidad">°C</span>
+        </div>
+        <div class="dato">
+          <span class="etiqueta">Viento</span>
+          <span class="valor" id="viento">--</span>
+          <span class="unidad">km/h</span>
+        </div>
+        <div class="dato">
+          <span class="etiqueta">Humedad</span>
+          <span class="valor" id="humedad">--</span>
+          <span class="unidad">%</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const descripciones = {
+      0: "Cielo despejado",
+      1: "Mayormente despejado",
+      2: "Parcialmente nublado",
+      3: "Nublado",
+      45: "Niebla",
+      48: "Niebla con escarcha",
+      51: "Llovizna ligera",
+      53: "Llovizna moderada",
+      55: "Llovizna intensa",
+      61: "Lluvia ligera",
+      63: "Lluvia moderada",
+      65: "Lluvia intensa",
+      71: "Nieve ligera",
+      73: "Nieve moderada",
+      75: "Nieve intensa",
+      80: "Chubascos ligeros",
+      81: "Chubascos moderados",
+      82: "Chubascos intensos",
+      95: "Tormenta eléctrica",
+      99: "Tormenta con granizo"
+    };
+
+    document.getElementById("ciudad").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") obtenerClima();
+    });
+
+    async function obtenerClima() {
+      var ciudad = document.getElementById("ciudad").value.trim();
+
+      document.getElementById("resultado").style.display = "none";
+      document.getElementById("error").style.display = "none";
+      document.getElementById("loading").style.display = "none";
+
+      if (ciudad === "") {
+        mostrarError("Por favor escribe el nombre de una ciudad.");
+        return;
+      }
+
+      // Mostrar loading
+      document.getElementById("loading").style.display = "block";
+
+      try {
+        var urlGeo = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(ciudad) + "&count=1&language=es&format=json";
+        var respGeo = await fetch(urlGeo);
+        var dataGeo = await respGeo.json();
+
+        if (!dataGeo.results || dataGeo.results.length === 0) {
+          document.getElementById("loading").style.display = "none";
+          mostrarError("No se encontró la ciudad \"" + ciudad + "\".");
+          return;
+        }
+
+        var lat = dataGeo.results[0].latitude;
+        var lon = dataGeo.results[0].longitude;
+        var nombreCiudad = dataGeo.results[0].name;
+        var pais = dataGeo.results[0].country;
+
+        var urlClima = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto";
+        var respClima = await fetch(urlClima);
+        var dataClima = await respClima.json();
+
+        var actual = dataClima.current;
+
+        var fecha = new Date(actual.time);
+
+        var horas = fecha.getHours().toString().padStart(2, "0");
+        var minutos = fecha.getMinutes().toString().padStart(2, "0");
+        var dia = fecha.getDate().toString().padStart(2, "0");
+        var mes = (fecha.getMonth() + 1).toString().padStart(2, "0");
+        var anio = fecha.getFullYear();
+
+        var horaLocal = "Hora local: " + dia + "/" + mes + "/" + anio + " " + horas + ":" + minutos;
+
+        document.getElementById("nombre-ciudad").textContent = nombreCiudad + ", " + pais;
+        document.getElementById("hora-consulta").textContent = horaLocal;
+        document.getElementById("descripcion").textContent = descripciones[actual.weather_code] || "Condición desconocida";
+        document.getElementById("temperatura").textContent = Math.round(actual.temperature_2m);
+        document.getElementById("sensacion").textContent = Math.round(actual.apparent_temperature);
+        document.getElementById("viento").textContent = Math.round(actual.wind_speed_10m);
+        document.getElementById("humedad").textContent = Math.round(actual.relative_humidity_2m);
+
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("resultado").style.display = "block";
+
+      } catch (err) {
+        document.getElementById("loading").style.display = "none";
+        mostrarError("Ocurrió un error al conectar con el servicio.");
+      }
+    }
+
+    function mostrarError(mensaje) {
+      var caja = document.getElementById("error");
+      caja.textContent = mensaje;
+      caja.style.display = "block";
+    }
+  </script>
+
+</body>
+</html>
